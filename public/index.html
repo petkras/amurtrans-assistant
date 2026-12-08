@@ -1,0 +1,65 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>АмурТранс Контроль</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7f4;color:#173c32;font:16px system-ui}
+header{background:#1b6251;color:white;padding:22px}header h1{margin:0;font-size:24px}main{max-width:760px;margin:auto;padding:16px}
+nav{display:flex;gap:12px;margin-bottom:16px}button,input,select,textarea{font:inherit;padding:12px;border:1px solid #b8ccc2;border-radius:8px;background:white;color:#173c32}
+button{cursor:pointer}button.primary,button[aria-pressed=true]{background:#1b6251;color:white}article{padding:16px;background:white;border:1px solid #d5e0d7;border-radius:12px;margin-bottom:12px}
+h2,h3{margin:0 0 12px}label{display:block;margin:10px 0}label input,label select,label textarea{width:100%;margin-top:5px}progress{width:100%;accent-color:#1b6251}
+</style>
+<header><h1>АмурТранс Контроль</h1><p>Учебные перевозки</p></header>
+<main><nav><button id="registry" aria-pressed="true">Реестр</button><button id="dashboard" aria-pressed="false">Дашборд</button><button id="refresh">Обновить</button></nav>
+<form id="access"><label>Код доступа <input id="code" type="password" required></label><button>Открыть</button></form><p id="message" role="status"></p><section id="content"></section></main>
+<script>
+const stages=['На согласовании','Запланирован','В пути','Доставлен','Закрыт'];
+const content=document.querySelector('#content'), message=document.querySelector('#message');
+let mode='registry', rows=[], code='';
+document.querySelector('#access').onsubmit=e=>{e.preventDefault();code=document.querySelector('#code').value;load();};
+function element(tag,text,parent){const n=document.createElement(tag);n.textContent=text;parent.append(n);return n}
+function input(parent,title,tag){const label=element('label',title,parent); return element(tag,'',label)}
+function show(){
+  content.replaceChildren();
+  if(mode==='dashboard'){
+    element('h2','Статусы заказов',content);
+    element('p','Заказов в реестре: '+rows.length,content);
+    for(const stage of stages){
+      const card=element('article','',content), count=rows.filter(r=>r.stage===stage).length;
+      element('h3',stage+' · '+count,card);
+      const bar=element('progress','',card);bar.max=Math.max(1,rows.length);bar.value=count;bar.setAttribute('aria-label',stage);
+    }
+    return;
+  }
+  element('h2','Реестр заявок',content);
+  if(!rows.length)element('p','Подтвердите учебную заявку в Telegram, затем обновите реестр.',content);
+  for(const order of rows){
+    const card=element('article','',content);
+    element('h3',order.number+' · '+order.stage,card);
+    element('p',order.origin+' → '+order.destination,card);
+    element('p',order.cargo+' · '+order.places+' мест · '+order.weight+' т · '+order.date,card);
+    const form=element('form','',card), stage=input(form,'Стадия','select');
+    for(const value of stages)element('option',value,stage);
+    stage.value=order.stage;
+    const note=input(form,'Отклонение или комментарий','textarea');note.value=order.note;note.maxLength=300;
+    const save=element('button','Сохранить',form);save.className='primary';
+    form.onsubmit=async event=>{
+      event.preventDefault();save.disabled=true;
+      try{
+        const response=await fetch('/api/orders',{method:'POST',headers:{Authorization:'Bearer '+code,'Content-Type':'application/json'},body:JSON.stringify({number:order.number,stage:stage.value,note:note.value})});
+        if(!response.ok)throw Error((await response.json()).error);
+        if(await load()) message.textContent='Изменения сохранены';
+      }catch(error){message.textContent=error.message;}finally{save.disabled=false;}
+    };
+  }
+}
+async function load(){
+  if(!code){message.textContent='Введите код для просмотра заявок.';return false;}
+  message.textContent='Загрузка…';
+  try{const response=await fetch('/api/orders',{headers:{Authorization:'Bearer '+code}});
+    if(!response.ok)throw Error((await response.json()).error);
+    rows=await response.json();message.textContent='';show();return true;
+  }catch(error){message.textContent=error.message;return false;}
+}
+for(const button of document.querySelectorAll('nav button[aria-pressed]'))button.onclick=()=>{
+  mode=button.id;for(const item of document.querySelectorAll('nav button[aria-pressed]'))item.setAttribute('aria-pressed',String(item===button));load();
+};
+document.querySelector('#refresh').onclick=load;load();
+</script></html>

@@ -114,7 +114,7 @@ def reply(text: str) -> str:
     return "Чтобы начать оформление, напишите /new. Список команд — /help."
 
 
-def handle_message(chat_id: int, text: str, sessions=None, wiki_answer=None) -> str:
+def handle_message(chat_id: int, text: str, sessions=None, wiki_answer=None, save_order=None) -> str:
     """Обрабатывает пошаговый диалог через переданное хранилище сессий."""
     sessions = SESSIONS if sessions is None else sessions
     command = _command(text)
@@ -133,6 +133,11 @@ def handle_message(chat_id: int, text: str, sessions=None, wiki_answer=None) -> 
     if command == "/confirm":
         if not session or session.get("stage") != "confirm":
             return "Сейчас нет черновика на подтверждение. Чтобы начать, напишите /new."
+        if save_order:
+            number = session.get("confirmed_number") or save_order(session["values"])
+            session["confirmed_number"] = number
+            sessions[chat_id] = session
+            return f"Заявка {number} сохранена. Статус: на согласовании."
         sessions.pop(chat_id, None)
         return "Черновик подтверждён и подготовлен для проверки менеджером. Данные не отправлены в рабочую систему."
     if command.startswith("/"):
