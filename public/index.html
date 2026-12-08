@@ -7,27 +7,17 @@ button{cursor:pointer}button.primary,button[aria-pressed=true]{background:#1b625
 h2,h3{margin:0 0 12px}label{display:block;margin:10px 0}label input,label select,label textarea{width:100%;margin-top:5px}progress{width:100%;accent-color:#1b6251}
 </style>
 <header><h1>АмурТранс Контроль</h1><p>Учебные перевозки</p></header>
-<main><nav><button id="registry" aria-pressed="true">Реестр</button><button id="dashboard" aria-pressed="false">Дашборд</button><button id="refresh">Обновить</button></nav>
+<main><nav><button id="registry" aria-pressed="true">Реестр</button><a href="https://dashboard-tan-seven-92.vercel.app/" target="_blank" rel="noopener">Дашборд</a><button id="refresh">Обновить</button></nav>
 <form id="access"><label>Код доступа <input id="code" type="password" required></label><button>Открыть</button></form><p id="message" role="status"></p><section id="content"></section></main>
 <script>
 const stages=['На согласовании','Запланирован','В пути','Доставлен','Закрыт'];
 const content=document.querySelector('#content'), message=document.querySelector('#message');
-let mode='registry', rows=[], code='';
+let rows=[], code='';
 document.querySelector('#access').onsubmit=e=>{e.preventDefault();code=document.querySelector('#code').value;load();};
 function element(tag,text,parent){const n=document.createElement(tag);n.textContent=text;parent.append(n);return n}
 function input(parent,title,tag){const label=element('label',title,parent); return element(tag,'',label)}
 function show(){
   content.replaceChildren();
-  if(mode==='dashboard'){
-    element('h2','Статусы заказов',content);
-    element('p','Заказов в реестре: '+rows.length,content);
-    for(const stage of stages){
-      const card=element('article','',content), count=rows.filter(r=>r.stage===stage).length;
-      element('h3',stage+' · '+count,card);
-      const bar=element('progress','',card);bar.max=Math.max(1,rows.length);bar.value=count;bar.setAttribute('aria-label',stage);
-    }
-    return;
-  }
   element('h2','Реестр заявок',content);
   if(!rows.length)element('p','Подтвердите учебную заявку в Telegram, затем обновите реестр.',content);
   for(const order of rows){
@@ -59,7 +49,7 @@ async function load(){
   }catch(error){message.textContent=error.message;return false;}
 }
 for(const button of document.querySelectorAll('nav button[aria-pressed]'))button.onclick=()=>{
-  mode=button.id;for(const item of document.querySelectorAll('nav button[aria-pressed]'))item.setAttribute('aria-pressed',String(item===button));load();
+  for(const item of document.querySelectorAll('nav button[aria-pressed]'))item.setAttribute('aria-pressed',String(item===button));load();
 };
 document.querySelector('#refresh').onclick=load;load();
 </script></html>
